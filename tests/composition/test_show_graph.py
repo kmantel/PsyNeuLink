@@ -2,10 +2,12 @@ import os
 import pathlib
 import sys
 import uuid
+from collections.abc import Iterable
 
 import numpy as np
 import pytest
 
+from psyneulink.core.components.component import Component
 from psyneulink.core.components.functions.nonstateful.learningfunctions import BackPropagation
 from psyneulink.core.components.functions.nonstateful.transferfunctions import Linear, Logistic
 from psyneulink.core.components.functions.nonstateful.optimizationfunctions import GridSearch
@@ -22,7 +24,8 @@ from psyneulink.core.components.projections.pathway.mappingprojection import Map
 from psyneulink.core.compositions.composition import Composition
 from psyneulink.core.compositions.noderoles import NodeRole
 from psyneulink.core.compositions.showgraph import ShowGraphError, _gv_executable_not_found_error_msg
-from psyneulink.core.globals.keywords import ALL, GAIN, INSET, INTERCEPT, NESTED, NOISE, SLOPE, TARGET
+from psyneulink.core.globals.keywords import ALL, CONDITIONS, GAIN, INSET, INTERCEPT, NESTED, NOISE, SLOPE, TARGET
+from psyneulink.core.scheduling.condition import AddEdgeTo, BeforeNode, EveryNCalls, EveryNPasses, RemoveEdgeFrom
 from psyneulink.library.components.mechanisms.modulatory.control.agt.lccontrolmechanism import LCControlMechanism
 from psyneulink.library.components.mechanisms.processing.integrator.ddm import DDM
 from psyneulink.library.components.mechanisms.processing.transfer.lcamechanism import LCAMechanism
@@ -1299,6 +1302,79 @@ class TestControl:
     #                                 assert gv == repr(expected_gv_correct)
     #                             except AssertionError:
     #                                 assert gv == repr(expected_gv_incorrect)
+
+
+class TestStructuralConditions:
+    def _make_composition(
+        self,
+        name: str,
+        pathways: Iterable[Iterable[str]] | Iterable[str],
+        **existing_nodes: dict[str, Component],
+    ):
+        if len(pathways) and isinstance(pathways[0], str):
+            pathways = [pathways]
+        res_pways = []
+        for pth in pathways:
+            res_pth = []
+            for n in pth:
+                node = existing_nodes.get(n, TransferMechanism(name=n))
+                res_pth.append(node)
+            res_pways.append(res_pth)
+        return Composition(name=name, pathways=res_pways)
+
+    # @pytest.mark.parametrize(
+    #     'ipath, opath, show_graph_kwargs, expected_output',
+    #     [
+    #         (['ia', 'ib'], ['oa', 'ob'], [], [], {}, ''),
+    #     ],
+    # )
+    @pytest.mark.parametrize('show_graph_kwargs', [{}, {'show_node_structure': CONDITIONS}])
+    @pytest.mark.parametrize('temp_beforenode_args', [({'owner_receivers': 'merge'}), ({})])
+    def test_add_and_remove(
+        self,
+        # ipath,
+        # opath,
+        # icomp_conds,
+        # ocomp_conds,
+        show_graph_kwargs,
+        # expected_output,
+        temp_beforenode_args,
+        render_show_graph,
+    ):
+        ia = ProcessingMechanism(name='ia')
+        ib = ProcessingMechanism(name='ib')
+        ic = ProcessingMechanism(name='ic')
+        icomp = Composition(pathways=[[ia, ic], [ib, ic]], name='icomp')
+
+        ia2 = ProcessingMechanism(name='ia2')
+        ib2 = ProcessingMechanism(name='ib2')
+        icomp2 = Composition(pathways=[ia2, ib2], name='icomp2')
+
+        oa = ProcessingMechanism(name='oa')
+        ob = ProcessingMechanism(name='ob')
+        oc = ProcessingMechanism(name='oc')
+        od = ProcessingMechanism(name='od')
+        ocomp = Composition(pathways=[[oa, ob, oc], [oc, icomp, od], [icomp2]], name='ocomp')
+        # ocomp = Composition(pathways=[[oa, ob, oc], [oc, icomp]], name='ocomp')
+
+        icomp.scheduler.add_condition(ia, AddEdgeTo(ic))
+        icomp.scheduler.add_condition(ic, RemoveEdgeFrom(ib))
+
+        ocomp.scheduler.add_condition(icomp, BeforeNode(ob, **temp_beforenode_args))
+        ocomp.scheduler.add_condition(icomp, AddEdgeTo(icomp2))
+        # ocomp.scheduler.add_condition(icomp2, EveryNCalls(icomp, 2))  # NOTE: compositions currently no show node structure
+        ocomp.scheduler.add_condition(od, EveryNCalls(icomp, 2))
+
+        show_graph_kwargs = {
+            'show_scheduler': True,
+            'show_projection_labels': True,
+            'view': True,
+            **show_graph_kwargs,
+        }
+
+        gv = ocomp.show_graph(output_fmt='source', **show_graph_kwargs)
+        # assert gv.strip() == expected_output
+        render_show_graph(ocomp, **show_graph_kwargs)
 
 
 def _mock_gv_missing_executable(monkeypatch_context):
