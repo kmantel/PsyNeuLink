@@ -3200,6 +3200,7 @@ import weakref
 from copy import deepcopy, copy
 from inspect import isgenerator, isgeneratorfunction
 from os import PathLike
+from typing import TYPE_CHECKING
 
 import graph_scheduler
 import numpy as np
@@ -3302,6 +3303,8 @@ from psyneulink.library.components.mechanisms.processing.transfer.recurrenttrans
     RecurrentTransferMechanism
 from psyneulink.library.components.projections.pathway.autoassociativeprojection import AutoAssociativeProjection
 
+if TYPE_CHECKING:
+    from psyneulink.core.scheduling.condition import GraphStructureCondition
 
 __all__ = [
     'Composition', 'CompositionError', 'CompositionRegistry', 'get_compositions', 'NodeRole', 'LearningScale',
@@ -15076,6 +15079,8 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
                    show_dimensions=False,
                    show_projection_labels=False,
                    show_projections_not_in_composition=False,
+                   show_scheduler: bool = False,
+                   show_condition_labels: bool = True,
                    active_items=None,
                    output_fmt='pdf',
                    directory: Optional[Union[PathLike, str]] = None,
@@ -15104,6 +15109,8 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
                                 show_dimensions=show_dimensions,
                                 show_projection_labels=show_projection_labels,
                                 show_projections_not_in_composition=show_projections_not_in_composition,
+                                show_scheduler=show_scheduler,
+                                show_condition_labels=show_condition_labels,
                                 active_items=active_items,
                                 output_fmt=output_fmt,
                                 directory=directory,
