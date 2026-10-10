@@ -239,6 +239,7 @@ from psyneulink.core.components.ports.port import Port
 from psyneulink.core.components.projections.modulatory.controlprojection import ControlProjection
 from psyneulink.core.components.projections.pathway.mappingprojection import MappingProjection, PROXY_FOR
 from psyneulink.core.components.shellclasses import Mechanism, Projection
+from psyneulink.core.compositions.noderoles import NodeRole
 from psyneulink.core.globals.context import ContextFlags, handle_external_context
 from psyneulink.core.globals.keywords import \
     ALL, BOLD, COMPONENT, COMPOSITION, CONDITIONS, FUNCTIONS, INSET, LABELS, LEARNABLE, \
@@ -397,6 +398,14 @@ class ShowGraph:
     control_projection_arrow : default 'box'
         specifies the shape in which the head of a `ControlProjection` is displayed.
 
+    scheduler_removed_projection_arrow : str : default 'empty'
+        #TODO
+        graphviz str value
+
+    scheduler_added_edge_arrow : str : default 'empty'
+        #TODO
+        graphviz str value
+
     default_node_color : keyword : default 'black'
         specifies the color in which nodes not assigned another color are displayed.
 
@@ -441,6 +450,9 @@ class ShowGraph:
         specifies the color in which `Projections <Projection>` not active within the `Composition` are displayed,
         when the `show_projections_not_in_composition <ShowGraph.show_projections_not_in_composition>` option is True.
 
+    scheduler_color : str : default 'deeppink'
+        # TODO
+
     default_width : int : default 1
         specifies the width to use for the outline of nodes and the body of Projection arrows.
 
@@ -452,6 +464,12 @@ class ShowGraph:
         specifies the width of the outline for `INPUT` and `OUTPUT` Nodes of the Composition.
 
     default_projection_style : str : default 'solid'
+        # TODO
+
+    scheduler_removed_projection_style : str : default 'dashed'
+        # TODO
+
+    scheduler_added_edge_style : str : default 'solid'
         # TODO
 
     COMMENT:
@@ -482,6 +500,8 @@ class ShowGraph:
                  default_projection_arrow = 'normal',
                  learning_projection_shape = 'diamond',
                  control_projection_arrow='box',
+                 scheduler_removed_projection_arrow: str = 'empty',
+                 scheduler_added_edge_arrow: str = 'tee',
                  # Colors:
                  default_node_color = 'black',
                  default_projection_color: str = 'black',
@@ -496,12 +516,15 @@ class ShowGraph:
                  learning_color='orange',
                  composition_color='pink',
                  inactive_projection_color='red',
+                 scheduler_color: str = 'deeppink',
                  # Lines:
                  default_width = 1,
                  active_thicker_by = 2,
                  bold_width = 3,
                  # Styles:
                  default_projection_style: str = 'solid',
+                 scheduler_removed_projection_style: str = 'dashed',
+                 scheduler_added_edge_style: str = 'solid',
                  # Order:
                  input_rank = 'source',
                  control_rank = 'min',
@@ -524,6 +547,8 @@ class ShowGraph:
         # Projection shapes
         self.learning_projection_shape = learning_projection_shape
         self.control_projection_arrow =control_projection_arrow
+        self.scheduler_removed_projection_arrow = scheduler_removed_projection_arrow
+        self.scheduler_added_edge_arrow = scheduler_added_edge_arrow
         # Colors:
         self.default_node_color = default_node_color
         self.default_projection_color = default_projection_color
@@ -538,6 +563,7 @@ class ShowGraph:
         self.learning_color =learning_color
         self.composition_color =composition_color
         self.inactive_projection_color =inactive_projection_color
+        self.scheduler_color = scheduler_color
         # Lines:
         self.default_projection_arrow = default_projection_arrow
         self.default_width = default_width
@@ -545,6 +571,8 @@ class ShowGraph:
         self.bold_width = bold_width
         # Styles:
         self.default_projection_style = default_projection_style
+        self.scheduler_removed_projection_style = scheduler_removed_projection_style
+        self.scheduler_added_edge_style = scheduler_added_edge_style
         # Order:
         self.input_rank = input_rank
         self.control_rank = control_rank
@@ -567,6 +595,8 @@ class ShowGraph:
                    show_dimensions: bool = False,
                    show_projection_labels: bool = False,
                    show_projections_not_in_composition: bool = False,
+                   show_scheduler: bool = False,
+                   show_condition_labels: bool = True,
                    active_items=None,
                    output_fmt: Optional[Literal['pdf', 'gv', 'jupyter', 'gif', 'source']] = 'pdf',
                    directory: Optional[Union[PathLike, str]] = None,
@@ -690,6 +720,12 @@ class ShowGraph:
             `Composition` (and, accordingly, are *not* listed in its `projections <Composition.projections>`
             attribute);  these are shown in red.
 
+        show_scheduler : bool : default False
+            # TODO
+
+        show_condition_labels : bool : default True
+            # TODO
+
         show_headers : bool : default True
             specifies whether or not to show headers in the subfields of a Mechanism's node;  only takes effect if
             **show_node_structure** is specified (see above).
@@ -787,6 +823,7 @@ class ShowGraph:
             show_learning=ALL
             show_headers=True
             show_projections_not_in_composition=True
+            show_scheduler = True
 
         # Assign node_struct_arg based on show_node_structure ~~~~~~~~~~~~~~~~~~~~~~~~~
         # Argument values used to call Mechanism._show_structure()
@@ -816,6 +853,8 @@ class ShowGraph:
                                 'show_headers': show_headers,
                                 'output_fmt': 'struct',
                                 'context': context}
+
+        node_struct_args['show_conditions'] = node_struct_args['show_conditions'] or show_scheduler
 
         # Assign num_nesting_levels ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
         #  (note:  this is assigned to self since it applies to all levels)
@@ -925,6 +964,8 @@ class ShowGraph:
                                                show_dimensions,
                                                show_projection_labels,
                                                show_projections_not_in_composition,
+                                               show_scheduler,
+                                               show_condition_labels,
                                                nested_args,
                                                context)
 
@@ -958,6 +999,8 @@ class ShowGraph:
                                                node_struct_args,
                                                show_projection_labels,
                                                show_projections_not_in_composition,
+                                               show_scheduler,
+                                               show_condition_labels,
                                                comp_hierarchy,
                                                nesting_level,
                                                context)
@@ -983,7 +1026,19 @@ class ShowGraph:
                                              node_struct_args,
                                              show_projection_labels,
                                              show_projections_not_in_composition,
+                                             show_scheduler,
+                                             show_condition_labels,
                                              context)
+
+        if show_scheduler:
+            self._assign_scheduler_components(
+                G,
+                show_nested,
+                show_types,
+                show_dimensions,
+                show_condition_labels,
+                context,
+            )
 
         self._make_additional_assignments(G,
                                           processing_graph,
@@ -1080,6 +1135,8 @@ class ShowGraph:
                                       show_dimensions,
                                       show_projection_labels,
                                       show_projections_not_in_composition,
+                                      show_scheduler,
+                                      show_condition_labels,
                                       nested_args,
                                       context):
         """Assign nodes to graph"""
@@ -1172,9 +1229,9 @@ class ShowGraph:
         #    Based on Input, Output, Composition and/or Active
 
         # Get condition if any associated with rcvr
-        if rcvr in composition.scheduler.conditions:
-            condition = composition.scheduler.conditions[rcvr]
-        else:
+        try:
+            condition = composition.scheduler.conditions.conditions_basic[rcvr]
+        except KeyError:
             condition = None
 
         # INPUT and OUTPUT Node
@@ -1314,6 +1371,8 @@ class ShowGraph:
                                     show_node_structure,
                                     show_projection_labels,
                                     show_projections_not_in_composition,
+                                    show_scheduler,
+                                    show_condition_labels,
                                     enclosing_comp=enclosing_comp,
                                     comp_hierarchy=comp_hierarchy,
                                     nesting_level=nesting_level,
@@ -1823,6 +1882,8 @@ class ShowGraph:
                                       node_struct_args,
                                       show_projection_labels,
                                       show_projections_not_in_composition,
+                                      show_scheduler,
+                                      show_condition_labels,
                                       comp_hierarchy,
                                       nesting_level,
                                       context):
@@ -2204,6 +2265,8 @@ class ShowGraph:
                                     show_node_structure,
                                     show_projection_labels,
                                     show_projections_not_in_composition,
+                                    show_scheduler,
+                                    show_condition_labels,
                                     proj_color=ctl_proj_color,
                                     comp_hierarchy=comp_hierarchy,
                                     nesting_level=nesting_level,
@@ -2225,6 +2288,8 @@ class ShowGraph:
                                     node_struct_args,
                                     show_projection_labels,
                                     show_projections_not_in_composition,
+                                    show_scheduler,
+                                    show_condition_labels,
                                     context):
         """Assign learning nodes and edges to graph"""
 
@@ -2295,6 +2360,8 @@ class ShowGraph:
                                             show_node_structure,
                                             show_projection_labels,
                                             show_projections_not_in_composition,
+                                            show_scheduler,
+                                            show_condition_labels,
                                             enclosing_comp=enclosing_comp,
                                             comp_hierarchy=comp_hierarchy,
                                             nesting_level=nesting_level,
@@ -2388,6 +2455,77 @@ class ShowGraph:
                                            penwidth=learning_proj_width)
         return True
 
+    def _assign_scheduler_components(self, g, show_nested, show_types, show_dimensions, show_condition_labels, context):
+        scheduler_edges = self._get_edges_added_by_scheduler()
+        for receiver in sorted(scheduler_edges):
+            for sender in sorted(scheduler_edges[receiver]):
+                edge_kwargs = {}
+                edge_sender = sender
+                edge_receiver = receiver
+
+                print('sender', sender, 'to', 'receiver', receiver)
+                cond = self.composition.scheduler.get_responsible_condition(sender, receiver)
+
+                if show_nested:
+                    try:
+                        edge_sender = sender.get_nodes_by_role(NodeRole.OUTPUT)[0]
+                    except (AttributeError, IndexError, TypeError):
+                        edge_sender = sender
+                    else:
+                        edge_kwargs['ltail'] = '{0}{1}'.format(
+                            self._NESTED_PREFIX,
+                            self._get_graph_node_label(
+                                self.composition, sender, show_types, show_dimensions
+                            ),
+                        )
+                        # edge_kwargs['len'] = '0.1'
+
+                    try:
+                        edge_receiver = receiver.get_nodes_by_role(NodeRole.INPUT)[0]
+                    except (AttributeError, IndexError, TypeError):
+                        edge_receiver = receiver
+                    else:
+                        edge_kwargs['lhead'] = '{0}{1}'.format(
+                            self._NESTED_PREFIX,
+                            self._get_graph_node_label(
+                                self.composition, receiver, show_types, show_dimensions
+                            ),
+                        )
+                        # edge_kwargs['len'] = '0.1'
+
+                sndr_label = self._get_graph_node_label(
+                    self.composition, edge_sender, show_types, show_dimensions
+                )
+                rcvr_label = self._get_graph_node_label(
+                    self.composition, edge_receiver, show_types, show_dimensions
+                )
+
+                # if show_nested:
+                #     if isinstance(sender, Composition):
+                #         sndr_label = f'{self._NESTED_PREFIX}{sndr_label}'
+                #     if isinstance(receiver, Composition):
+                #         rcvr_label = f'{self._NESTED_PREFIX}{rcvr_label}'
+
+                edge_label = ''
+                if show_condition_labels:
+                    # nodes generally use their name and not the full str value,
+                    # and shorter labels makes the edge curves less complicated.
+                    edge_label = f'{cond.owner.name}: {cond._short_str()}'
+
+                self._implement_graph_edge(
+                    g,
+                    None,
+                    context,
+                    sndr_label,
+                    rcvr_label,
+                    label=edge_label,
+                    arrowhead=self.scheduler_added_edge_arrow,
+                    style=self.scheduler_added_edge_style,
+                    color=self.scheduler_color,
+                    fontcolor=self.scheduler_color,
+                    **edge_kwargs,
+                )
+
     def _make_additional_assignments(self, *args):
         """Allow override by subclasses to make modifications / additions to graph"""
         pass
@@ -2407,6 +2545,8 @@ class ShowGraph:
                                show_node_structure,
                                show_projection_labels,
                                show_projections_not_in_composition,
+                               show_scheduler,
+                               show_condition_labels,
                                proj_color=None,
                                proj_arrow=None,
                                enclosing_comp=None,
@@ -2499,9 +2639,63 @@ class ShowGraph:
                 except AttributeError:
                     has_learning = None
 
+                edge_label = self._get_graph_node_label(composition, proj, show_types, show_dimensions)
+
+                # proj_color = self.default_projection_color
                 proj_fontcolor = self.default_projection_color
                 proj_style = self.default_projection_style
-                edge_label = self._get_graph_node_label(composition, proj, show_types, show_dimensions)
+
+                if (
+                    show_scheduler
+                    and proj.sender.owner not in self.composition.scheduler.dependency_dict[proj.receiver.owner]
+                ):
+                    # send2 = proj.sender.owner.port_map[proj.receiver][0].path_afferents[0].sender.owner
+                    # rec2 = proj.sender.owner.port_map[proj.receiver][0].path_afferents[0].receiver.owner.composition
+
+                    check_comps = {self.composition}
+                    sender_is_cim = False
+                    receiver_is_cim = False
+                    cond_receiver = None
+
+                    # sender may be a CIM, real proj comes from outer comp
+                    try:
+                        cond_sender = proj.sender.owner._get_source_node_for_input_CIM(proj.sender)[1]
+                    except (AssertionError, AttributeError, TypeError):
+                        cond_sender = proj.sender.owner
+                    else:
+                        for c in cond_sender.compositions:
+                            check_comps.add(c)
+                        sender_is_cim = True
+                        cond_receiver = proj.sender.owner.composition
+
+                    # TODO: handle setting cond_sender in a similar way, where projection goes from inner comp to outer comp
+                    # receiver CIM, like above, to real proj in outer or nested
+                    if cond_receiver is None:
+                        try:
+                            cond_receiver = proj.receiver.owner._get_destination_info_from_input_CIM(proj.receiver)[1]
+                        except (AssertionError, AttributeError, TypeError):
+                            cond_receiver = proj.receiver.owner
+                        else:
+                            for c in cond_receiver.compositions:
+                                check_comps.add(c)
+
+                    # no. check comp to comp
+                    # assert not sender_is_cim and receiver_is_cim
+
+                    # don't modify if can't identify the GSC that removed the projection
+                    # (ex: AutoAssociativeProjection would not be in scheduler graph but wasn't removed by it)
+                    for c in check_comps:
+                        cond = c.scheduler.get_responsible_condition(cond_sender, cond_receiver, add=False)
+                        if cond is None:
+                            continue
+
+                        if show_condition_labels:
+                            edge_label += f'\n(ignored in {c.name} scheduler by {cond._short_str()})'
+
+                        proj_style = self.scheduler_removed_projection_style
+                        proj_arrowhead = self.scheduler_removed_projection_arrow
+                        break
+
                 is_learning_component = (rcvr in composition.learning_components
                                          or sndr in composition.learning_components)
                 if isinstance(sender, ControlMechanism):
@@ -3294,3 +3488,16 @@ class ShowGraph:
             composition._animation = [image]
         else:
             composition._animation.append(image)
+
+    def _get_edges_added_by_scheduler(self):
+        all_keys = set(self.composition.processing_graph).union(self.composition.scheduler.dependency_dict)
+        res = {}
+        for k in all_keys:
+            pgk = self.composition.processing_graph[k]
+            sgk = self.composition.scheduler.dependency_dict[k]
+            new_edges = sgk.difference(pgk)
+            if len(new_edges):
+                print(k)
+                print(new_edges)
+                res[k] = new_edges
+        return res
