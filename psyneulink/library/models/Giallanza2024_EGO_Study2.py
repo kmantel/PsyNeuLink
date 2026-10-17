@@ -34,11 +34,24 @@ Model:
 .. figure:: _static/Giallanza_2024_EGO_study_2.svg
 
 """
+import argparse
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 import psyneulink as pnl
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--no-plot', action='store_false', help='Disable plotting', dest='enable_plot')
+parser.add_argument(
+    '--output-dir',
+    type=Path,
+    help='Directory for exported images, if plotting enabled (default: %(default)s)',
+    default=Path.cwd(),
+)
+args = parser.parse_args()
 
 # MODEL NAMES
 EGO: str = 'EGO'
@@ -502,5 +515,9 @@ if __name__ == "__main__":
         ego_model.show_graph()
 
     data = run_experiment(nr_participants=N_PARTICIPANTS, n_contexts=N_CONTEXTS, n_blocks=N_BLOCKS)
-    fig = plot_results(data, '', n_contexts=N_CONTEXTS, n_blocks=N_BLOCKS)
-    fig.show()
+
+    if args.enable_plot:
+        fig = plot_results(data, '', n_contexts=N_CONTEXTS, n_blocks=N_BLOCKS)
+        fig.savefig(args.output_dir.joinpath(Path(__file__).with_suffix('.png')))
+        if not pnl._called_from_pytest:
+            fig.show()
