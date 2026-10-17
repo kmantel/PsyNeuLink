@@ -51,6 +51,9 @@ parser.add_argument(
     help='Directory for exported images, if plotting enabled (default: %(default)s)',
     default=Path.cwd(),
 )
+parser.add_argument('--contexts', type=int, default=200)
+parser.add_argument('--blocks', type=int, default=4)
+parser.add_argument('--participants', type=int, default=10)
 args = parser.parse_args()
 
 # MODEL NAMES
@@ -506,9 +509,9 @@ def plot_results(df, plot_title, n_contexts, n_blocks):
 
 if __name__ == "__main__":
     SHOW_GRAPH = False
-    N_CONTEXTS = 200
-    N_BLOCKS = 4
-    N_PARTICIPANTS = 10
+    N_CONTEXTS = args.contexts
+    N_BLOCKS = args.blocks
+    N_PARTICIPANTS = args.participants
 
     if SHOW_GRAPH:
         ego_model, _ = construct_model()
