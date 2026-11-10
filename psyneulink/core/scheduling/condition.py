@@ -414,7 +414,7 @@ if graph_structure_conditions_available:
 # some conds use the default unnamed_kwargs as kwargs, but we want to treat them
 # as positional args in short form because they're used a lot
 def _pnl__base_condition_short_str(
-    self, unnamed_kwargs: collections.abc.Iterable = {'dependency', 'dependencies', 'n', 'nodes'}
+    self, unnamed_kwargs: collections.abc.Iterable = {'dependency', 'dependencies', 'n', 'nodes', 'args', 'kwargs'}
 ) -> str:
     from psyneulink.core.scheduling.condition import CompositeCondition
 

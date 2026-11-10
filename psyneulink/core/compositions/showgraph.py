@@ -1084,13 +1084,20 @@ class ShowGraph:
         """Helper method that allows override by subclass to filter NodeRoles used for graph"""
         return composition.get_nodes_by_role(role)
 
-    def _implement_graph_node(self, graph, rcvr, context, *args, **kwargs):
+    def _implement_graph_node(self, graph, rcvr, context, *args, condition=None, **kwargs):
         """Helper method that allows override by subclass to assign custom attributes to nodes"""
+        self._add_node_condition_label(condition, kwargs)
         graph.node(*args, **kwargs)
 
     def _implement_graph_edge(self, graph, proj, context, *args, **kwargs):
         """Helper method that allows override by subclass to assign custom attributes to edges"""
         graph.edge(*args, **kwargs)
+
+    def _add_node_condition_label(self, condition, kwargs):
+        """Adds a condition label entry into **kwargs** if appropriate"""
+        if condition is not None:
+            cond_color = kwargs.get('color', self.default_node_color)
+            kwargs['xlabel'] = self._get_condition_label(condition, color=cond_color, italic=True)
 
     def _assign_processing_components(self,
                                       g,
@@ -1148,20 +1155,38 @@ class ShowGraph:
                 input_nodes = composition.get_nodes_by_role(NodeRole.INPUT)
                 output_nodes = composition.get_nodes_by_role(NodeRole.OUTPUT)
                 probe_nodes = composition.get_nodes_by_role(NodeRole.PROBE)
+                nested_comp_color = None
                 if rcvr in input_nodes and rcvr in output_nodes:
-                    nested_comp_attributes.update({"color": self.input_and_output_color})
+                    nested_comp_color = self.input_and_output_color
                 elif rcvr in input_nodes:
-                    nested_comp_attributes.update({"color": self.input_color})
+                    nested_comp_color = self.input_color
                 elif rcvr in probe_nodes:
-                    nested_comp_attributes.update({"color": self.probe_color})
+                    nested_comp_color = self.probe_color
                 elif rcvr in output_nodes:
-                    nested_comp_attributes.update({"color": self.output_color})
+                    nested_comp_color = self.output_color
                 if rcvr in active_items:
                     if self.active_color != BOLD:
-                        nested_comp_attributes.update({"color": self.active_color})
+                        nested_comp_color = self.active_color
                     nested_comp_attributes.update({"penwidth": str(self.default_width + self.active_thicker_by)})
                     composition.active_item_rendered = True
+                # avoid specifying color if not explicitly set above to preserve old behavior
+                if nested_comp_color is not None:
+                    nested_comp_attributes.update({"color": nested_comp_color})
                 nested_comp_graph.attr(**nested_comp_attributes)
+
+                if show_condition_labels:
+                    # NOTE: if changing this to show all conditions, not just
+                    # user-specified, can replace this with conditions_basic
+                    try:
+                        condition = composition.scheduler._user_specified_conds[rcvr]
+                    except KeyError:
+                        pass
+                    else:
+                        if nested_comp_color is None:
+                            nested_comp_color = self.default_node_color
+                        cond_label = self._get_condition_label(condition, color=nested_comp_color, italic=True, raw=True)
+                        rcvr_label = f'<{rcvr_label}<br/>{cond_label}>'
+
                 nested_comp_graph.attr(label=rcvr_label)
                 g.subgraph(nested_comp_graph)
 
@@ -1325,6 +1350,8 @@ class ShowGraph:
                           'color':rcvr_color,
                           'penwidth': rcvr_penwidth,
                           'rank': rcvr_rank}
+            if show_condition_labels:
+                kwargs['condition'] = condition
 
         self._implement_graph_node(g, rcvr, context,*args, **kwargs)
 
@@ -1898,19 +1925,35 @@ class ShowGraph:
         # Assign controller node
         node_shape = self.mechanism_shape
         ctlr_label = self._get_graph_node_label(composition, controller, show_types, show_dimensions)
-        if show_node_structure:
-            g.node(ctlr_label,
-                   controller._show_structure(**node_struct_args, node_border=ctlr_width,
-                                              condition=composition.controller_condition),
-                   shape=self.struct_shape,
-                   color=ctlr_color,
-                   penwidth=ctlr_width,
-                   rank=self.control_rank
-                   )
+        if composition.parameters.controller_condition._user_specified:
+            condition = composition.controller_condition
         else:
-            g.node(ctlr_label,
-                   color=ctlr_color, penwidth=ctlr_width, shape=self.controller_shape,
-                   rank=self.control_rank)
+            condition = None
+
+        if show_node_structure:
+            self._implement_graph_node(
+                g,
+                controller,
+                context,
+                ctlr_label,
+                controller._show_structure(**node_struct_args, node_border=ctlr_width, condition=condition),
+                shape=self.struct_shape,
+                color=ctlr_color,
+                penwidth=ctlr_width,
+                rank=self.control_rank,
+            )
+        else:
+            self._implement_graph_node(
+                g,
+                controller,
+                context,
+                ctlr_label,
+                color=ctlr_color,
+                penwidth=ctlr_width,
+                shape=self.controller_shape,
+                rank=self.control_rank,
+                condition=condition if show_condition_labels else None,
+            )
 
         # outgoing edges (from controller to ProcessingMechanisms)
         for control_signal in controller.control_signals:
@@ -2053,22 +2096,34 @@ class ShowGraph:
                 objmech_width = str(self.default_width)
 
             objmech_label = self._get_graph_node_label(composition, objmech, show_types, show_dimensions)
+            # NOTE: if changing this to show all conditions, not just
+            # user-specified, can replace this with conditions_basic
+            condition = composition.scheduler._user_specified_conds.get(objmech, None)
+
             if show_node_structure:
-                if objmech in composition.scheduler.conditions:
-                    condition = composition.scheduler.conditions[objmech]
-                else:
-                    condition = None
-                g.node(objmech_label,
-                       objmech._show_structure(**node_struct_args, node_border=ctlr_width, condition=condition),
-                       shape=self.struct_shape,
-                       color=objmech_color,
-                       penwidth=ctlr_width,
-                       rank=self.control_rank
-                       )
+                self._implement_graph_node(
+                    g,
+                    objmech,
+                    context,
+                    objmech_label,
+                    objmech._show_structure(**node_struct_args, node_border=ctlr_width, condition=condition),
+                    shape=self.struct_shape,
+                    color=objmech_color,
+                    penwidth=ctlr_width,
+                    rank=self.control_rank,
+                )
             else:
-                g.node(objmech_label,
-                        color=objmech_color, penwidth=objmech_width, shape=node_shape,
-                        rank=self.control_rank)
+                self._implement_graph_node(
+                    g,
+                    objmech,
+                    context,
+                    objmech_label,
+                    color=objmech_color,
+                    penwidth=objmech_width,
+                    shape=node_shape,
+                    rank=self.control_rank,
+                    condition=condition if show_condition_labels else None,
+                )
 
             # objmech to controller edge
             if show_projection_labels:
@@ -2429,6 +2484,19 @@ class ShowGraph:
                                            penwidth=learning_proj_width)
         return True
 
+    def _get_condition_label(self, condition, color=None, italic=False, raw=False):
+        res = f'{condition.owner.name}: {condition._short_str()}'
+        html = False
+        if color:
+            res = f'<font color="{color}">{res}</font>'
+            html = True
+        if italic:
+            res = f'<i>{res}</i>'
+            html = True
+        if html and not raw:
+            res = f'<{res}>'
+        return res
+
     def _assign_scheduler_components(self, g, show_nested, show_types, show_dimensions, show_condition_labels, context):
         scheduler_edges = self._get_edges_added_by_scheduler()
         for receiver in scheduler_edges:
@@ -2484,7 +2552,7 @@ class ShowGraph:
                 if show_condition_labels:
                     # nodes generally use their name and not the full str value,
                     # and shorter labels makes the edge curves less complicated.
-                    edge_label = f'{cond.owner.name}: {cond._short_str()}'
+                    edge_label = self._get_condition_label(cond)
 
                 self._implement_graph_edge(
                     g,

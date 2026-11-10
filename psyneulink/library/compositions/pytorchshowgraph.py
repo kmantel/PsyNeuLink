@@ -179,7 +179,7 @@ class PytorchShowGraph(ShowGraph):
         else:
             return super()._get_nodes_by_role(composition, role, context)
 
-    def _implement_graph_node(self, g, rcvr, context, *args, **kwargs):
+    def _implement_graph_node(self, g, rcvr, context, *args, condition=None, **kwargs):
         """Override to assign EXCLUDE_FROM_GRADIENT_CALC nodes their own style in Pytorch mode"""
         if self.show_pytorch:
             if hasattr(rcvr, 'exclude_from_show_graph'):
@@ -212,9 +212,10 @@ class PytorchShowGraph(ShowGraph):
                     kwargs['color'] = self.output_color
                     kwargs['penwidth'] = str(self.bold_width)
 
+            self._add_node_condition_label(condition, kwargs)
             g.node(*args, **kwargs)
         else:
-            return super()._implement_graph_node( g, rcvr, context, *args, **kwargs)
+            return super()._implement_graph_node( g, rcvr, context, *args, condition=condition, **kwargs)
 
     def _implement_graph_edge(self, graph, proj, context, *args, **kwargs):
         """Override to assign PyTorch-specific custom attributes to edges"""
