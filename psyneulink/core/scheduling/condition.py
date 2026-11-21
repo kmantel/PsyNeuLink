@@ -9,6 +9,7 @@
 # ********************************************* Condition **************************************************************
 
 import collections
+import copy
 import inspect
 import numbers
 import re
@@ -25,6 +26,7 @@ from psyneulink.core.globals.parameters import parse_context
 from psyneulink.core.globals.utilities import (
     _get_cached_function_signature,
     get_stacklevel_skip_file_prefixes,
+    is_iterable,
     parse_valid_identifier,
     toposort_key,
 )
@@ -407,3 +409,80 @@ if graph_structure_conditions_available:
             )
 
     pnl_conditions_module['_GSCReposition']._validate_graph = _pnl__GSCReposition__validate_graph
+
+
+# some conds use the default unnamed_kwargs as kwargs, but we want to treat them
+# as positional args in short form because they're used a lot
+def _pnl__base_condition_short_str(
+    self, unnamed_kwargs: collections.abc.Iterable = {'dependency', 'dependencies', 'n', 'nodes'}
+) -> str:
+    from psyneulink.core.scheduling.condition import CompositeCondition
+
+    cond_args = getattr(self, 'args', [])  # some GSCs don't have args
+    cond_kwargs = copy.copy(getattr(self, 'kwargs', {}))
+
+    # [kw]args to print
+    args = []
+    spec_kwargs = {}
+
+    sig = _get_cached_function_signature(self.__init__)
+    sig_params = sig.parameters
+    sig_params_items = list(sig_params.items())
+    assert len(cond_args) <= len(sig_params_items)
+
+    for i, aval in enumerate(cond_args):
+        k, pval = sig_params_items[i]
+        assert k not in cond_kwargs
+
+        try:
+            sig_default = pval.default
+        except (AttributeError, KeyError):
+            args.append(aval)
+        else:
+            if aval != sig_default:
+                cond_kwargs[k] = aval
+
+    for k, val in cond_kwargs.items():
+        try:
+            sig_default = sig_params[k].default
+        except (AttributeError, KeyError):
+            # arg doesn't have a default, so include it
+            pass
+        else:
+            # ignore args that were probably not specified
+            if val == sig_default:
+                continue
+
+        val = getattr(val, 'name', val)  # for PNL Components
+
+        # at least _GSCWithNodes uses a tuple in kwargs
+        if is_iterable(val, True):
+            val = type(val)(getattr(v, 'name', v) for v in val)
+
+        if k in unnamed_kwargs:
+            args.append(val)
+        else:
+            spec_kwargs[k] = val
+
+    args = tuple(getattr(a, 'name', a) for a in args)
+    # don't show the extra tuple chars if not needed
+    if len(args) == 1:
+        args = args[0]
+
+    # can be a 'nodes' tuple
+    if is_iterable(args, True):
+        # mainly for output/visual consistency; default conditions are created from (unordered) sets
+        if isinstance(self, CompositeCondition):
+            args = sorted(args, key=str)
+        args_str = ', '.join(str(a) for a in args)
+    else:
+        args_str = str(args)
+
+    if len(spec_kwargs):
+        kwargs_str = ', '.join(f'{k}={v}' for k, v in spec_kwargs.items())
+        args_str += ', ' + kwargs_str
+
+    return '{0}({1})'.format(type(self).__name__, args_str)
+
+
+pnl_condition_base_class._short_str = _pnl__base_condition_short_str
