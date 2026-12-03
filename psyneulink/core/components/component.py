@@ -1630,6 +1630,7 @@ class Component(MDFSerializable, metaclass=ComponentsMeta):
                      "modulated_mechanisms", "grid", "control_signal_params",
                      "activation_derivative_fct", "input_specification",
                      "state_feature_specs",
+                     "controller_condition",
                      # Reference to other components
                      "objective_mechanism", "agent_rep", "projections",
                      "outcome_input_ports", "state_input_ports",
