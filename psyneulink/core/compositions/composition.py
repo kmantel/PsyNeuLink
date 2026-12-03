@@ -9612,6 +9612,7 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
         # Assign mutual references between Composition and controller
         controller.composition = self
         self.controller = controller
+        self.controller_condition.owner = controller
 
         # # MODIFIED 12/30/21 NEW:  FIX: THIS IS NOT CORRECT, BECAUSE WITH REGARD TO EXECUTION SEQUENCING,
         # #                                                    CONTROLLER IS NOT THE CONTROLLER OF THE AGENT_REP,
