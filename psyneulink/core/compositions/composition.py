@@ -4230,6 +4230,11 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
         input_specification = Parameter(None, stateful=False, loggable=False, pnl_internal=True)
         value = Parameter(NotImplemented, read_only=True)  # replaces deletion in constructor below
 
+        # NOTE: if setting controller_condition to a Condition instance that is
+        # the same as in __init__, this will fail due to current (2026-12-04)
+        # behavior of Condition.__eq__. So don't set both until this is fixed.
+        controller_condition = Parameter(None, stateful=False, loggable=False, valid_types=Condition)
+
         def _validate_minibatch_size(self, minibatch_size):
             if minibatch_size < 1:
                 raise CompositionError(f"`minibatch_size` ({minibatch_size}) must an int greater than or equal to 1.")
@@ -4367,6 +4372,7 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
             minibatch_size=minibatch_size,
             optimizations_per_minibatch=optimizations_per_minibatch,
             retain_old_simulation_data=retain_old_simulation_data,
+            controller_condition=controller_condition,
             context=context
         )
 
@@ -4407,8 +4413,6 @@ class Composition(Composition_Base, metaclass=ComponentsMeta):
             self.add_controller(controller)
         self.controller_mode = controller_mode
         self.controller_time_scale = controller_time_scale
-        self.controller_condition = copy(controller_condition)
-        self.controller_condition.owner = self.controller
         # This is set at runtime and may be used by the controller to assign its
         #     `num_trials_per_estimate <OptimizationControlMechanism.num_trials_per_estimate>` attribute.
         self.num_trials = None
