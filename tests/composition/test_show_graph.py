@@ -1371,7 +1371,7 @@ class TestStructuralConditions:
         show_graph_kwargs = {
             'show_scheduler': True,
             'show_projection_labels': True,
-            'view': True,
+            # 'view': True,
             **show_graph_kwargs,
         }
 
