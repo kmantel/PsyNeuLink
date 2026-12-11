@@ -2098,7 +2098,10 @@ class ShowGraph:
             objmech_label = self._get_graph_node_label(composition, objmech, show_types, show_dimensions)
             # NOTE: if changing this to show all conditions, not just
             # user-specified, can replace this with conditions_basic
-            condition = composition.scheduler._user_specified_conds.get(objmech, None)
+            if objmech in composition.scheduler.conditions:
+                condition = composition.scheduler.conditions[objmech]
+            else:
+                condition = None
 
             if show_node_structure:
                 self._implement_graph_node(
