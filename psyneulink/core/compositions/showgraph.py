@@ -2099,7 +2099,7 @@ class ShowGraph:
             # NOTE: if changing this to show all conditions, not just
             # user-specified, can replace this with conditions_basic
             if objmech in composition.scheduler.conditions:
-                condition = composition.scheduler.conditions[objmech]
+                condition = composition.scheduler.conditions.conditions_basic[objmech]
             else:
                 condition = None
 
