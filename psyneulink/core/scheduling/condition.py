@@ -14,6 +14,7 @@ import inspect
 import numbers
 import re
 import warnings
+from typing import TYPE_CHECKING
 
 import dill
 import graph_scheduler
@@ -30,6 +31,9 @@ from psyneulink.core.globals.utilities import (
     parse_valid_identifier,
     toposort_key,
 )
+
+if TYPE_CHECKING:
+    from psyneulink.core.scheduling.scheduler import Scheduler
 
 
 __all__ = [  # noqa: F822  (dynamically generated)
@@ -205,6 +209,21 @@ class Condition(*condition_class_parents, MDFSerializable):
                 for k, v in (*self.kwargs.items(), *extra_args.items())
             }
         )
+
+    def _is_user_specified(self, scheduler: 'Scheduler') -> bool:
+        """
+        Returns:
+            bool: True if this Condition is assigned to and user-specified in **scheduler**, False otherwise
+        """
+        try:
+            owner_conds = scheduler._user_specified_conds.conditions[self.owner]
+        except KeyError:
+            return False
+
+        try:
+            return self is owner_conds or self in owner_conds
+        except TypeError:
+            return False
 
 
 # below produces psyneulink versions of each Condition class so that
