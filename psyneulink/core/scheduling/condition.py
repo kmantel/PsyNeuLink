@@ -432,7 +432,7 @@ if graph_structure_conditions_available:
 
 def _pnl__base_condition_short_str(
     self,
-    unnamed_kwargs: collections.abc.Iterable = {'dependency', 'dependencies', 'n', 'nodes'},
+    unnamed_kwargs: collections.abc.Iterable = {'dependency', 'dependencies', 'n', 'nodes', 'args', 'kwargs'},
 ) -> str:
     """
     short string form for a Condition. added to allow better layouts in graphviz output
